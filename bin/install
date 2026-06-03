@@ -31,12 +31,51 @@ check_build_deps() {
 	fi
 }
 
+# ./autogen.sh runs aclocal, which must find pkg.m4 (it provides
+# PKG_PROG_PKG_CONFIG, required by ctags' configure.ac). pkg-config/pkgconf
+# ships pkg.m4 under <prefix>/share/aclocal, but when pkg-config lives in an
+# isolated prefix (e.g. an asdf install), aclocal does not search it by default.
+# Locate pkg.m4's directory and add it to ACLOCAL_PATH so aclocal can find it.
+setup_aclocal_path() {
+	local real prefix dir found=0
+	local candidates=()
+
+	# Prefer the asdf-resolved pkg-config/pkgconf binary's prefix, then any
+	# pkg-config on PATH, then the usual system/Homebrew locations.
+	if command -v asdf >/dev/null 2>&1; then
+		real=$(asdf which pkg-config 2>/dev/null || asdf which pkgconf 2>/dev/null || true)
+	fi
+	[ -n "${real:-}" ] || real=$(command -v pkg-config 2>/dev/null || command -v pkgconf 2>/dev/null || true)
+	if [ -n "${real:-}" ]; then
+		prefix=$(cd "$(dirname "$real")/.." 2>/dev/null && pwd) && candidates+=("$prefix/share/aclocal")
+	fi
+	candidates+=(/opt/homebrew/share/aclocal /usr/local/share/aclocal /usr/share/aclocal)
+
+	for dir in "${candidates[@]}"; do
+		[ -f "$dir/pkg.m4" ] || continue
+		found=1
+		case ":${ACLOCAL_PATH:-}:" in
+		*":$dir:"*) ;;
+		*) ACLOCAL_PATH="${ACLOCAL_PATH:+$ACLOCAL_PATH:}$dir" ;;
+		esac
+	done
+	export ACLOCAL_PATH
+
+	if [ "$found" -eq 1 ]; then
+		echo "* Using ACLOCAL_PATH=$ACLOCAL_PATH"
+	else
+		echo "* Warning: could not locate pkg.m4; ./autogen.sh may fail to find" \
+			"PKG_PROG_PKG_CONFIG. Ensure pkg-config (or pkgconf) is installed." >&2
+	fi
+}
+
 install_version() {
 	local install_type="$1"
 	local version="$2"
 	local install_path="${3%/bin}/bin"
 
 	check_build_deps
+	setup_aclocal_path
 
 	# ASDF_DOWNLOAD_PATH holds the extracted source from bin/download.
 	local src_path="${ASDF_DOWNLOAD_PATH:-}"
