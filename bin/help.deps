@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+cat <<'EOF'
+Build dependencies (ctags is compiled from source):
+  - autoconf
+  - automake
+  - pkg-config
+  - make
+  - a C compiler (gcc or clang)
+
+Install them with:
+  macOS:        brew install autoconf automake pkg-config
+  Debian/Ubuntu: sudo apt-get install autoconf automake pkg-config gcc make
+
+Optional libraries (e.g. libjansson for JSON output, libxml2, libyaml) are
+auto-detected by ./configure if present. Pass extra flags via
+CTAGS_CONFIGURE_OPTIONS.
+EOF

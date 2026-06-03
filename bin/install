@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+current_script_path="${BASH_SOURCE[0]}"
+plugin_dir=$(dirname "$(dirname "$current_script_path")")
+
+# shellcheck source=../lib/utils.bash
+source "${plugin_dir}/lib/utils.bash"
+
+[ -n "${ASDF_INSTALL_TYPE:-}" ] || fail "ASDF_INSTALL_TYPE is required"
+[ -n "${ASDF_INSTALL_VERSION:-}" ] || fail "ASDF_INSTALL_VERSION is required"
+[ -n "${ASDF_INSTALL_PATH:-}" ] || fail "ASDF_INSTALL_PATH is required"
+
+if [ "$ASDF_INSTALL_TYPE" != "version" ]; then
+	fail "asdf-$TOOL_NAME only supports release installs, not 'ref' installs."
+fi
+
+# Build tools required to regenerate the autotools build system. The upstream
+# git tag tarballs ship Makefile.am but no ./configure, so autogen is needed.
+check_build_deps() {
+	local missing=()
+	for cmd in autoconf automake pkg-config make cc; do
+		command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+	done
+	if [ "${#missing[@]}" -gt 0 ]; then
+		fail "Missing build dependencies: ${missing[*]}\n" \
+			"Install them first, e.g.:\n" \
+			"  macOS:  brew install autoconf automake pkg-config\n" \
+			"  Debian: sudo apt-get install autoconf automake pkg-config gcc make\n"
+	fi
+}
+
+install_version() {
+	local install_type="$1"
+	local version="$2"
+	local install_path="${3%/bin}/bin"
+
+	check_build_deps
+
+	# ASDF_DOWNLOAD_PATH holds the extracted source from bin/download.
+	local src_path="${ASDF_DOWNLOAD_PATH:-}"
+	if [ -z "$src_path" ] || [ ! -f "$src_path/autogen.sh" ]; then
+		fail "Source not found in ASDF_DOWNLOAD_PATH ('$src_path'); was bin/download run?"
+	fi
+
+	(
+		cd "$src_path"
+
+		echo "* Generating build system (./autogen.sh) ..."
+		./autogen.sh
+
+		echo "* Configuring ..."
+		# shellcheck disable=SC2086
+		./configure --prefix="${ASDF_INSTALL_PATH}" ${CTAGS_CONFIGURE_OPTIONS:-}
+
+		echo "* Building ..."
+		make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+
+		echo "* Installing into ${ASDF_INSTALL_PATH} ..."
+		make install
+	) || fail "Build/install of $TOOL_NAME $version failed."
+
+	# Sanity check the resulting binary.
+	test -x "$install_path/ctags" || fail "Expected $install_path/ctags to exist."
+	(
+		export PATH="$install_path:$PATH"
+		eval "$TOOL_TEST"
+	) || fail "Installed $TOOL_NAME failed the smoke test ($TOOL_TEST)."
+
+	echo "* $TOOL_NAME $version installation was successful!"
+}
+
+install_version "$ASDF_INSTALL_TYPE" "$ASDF_INSTALL_VERSION" "$ASDF_INSTALL_PATH"
