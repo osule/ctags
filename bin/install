@@ -13,7 +13,7 @@ source "${plugin_dir}/lib/utils.bash"
 [ -n "${ASDF_INSTALL_PATH:-}" ] || fail "ASDF_INSTALL_PATH is required"
 
 if [ "$ASDF_INSTALL_TYPE" != "version" ]; then
-	fail "asdf-$TOOL_NAME only supports release installs, not 'ref' installs."
+	fail "$TOOL_NAME only supports release installs, not 'ref' installs."
 fi
 
 # Build tools required to regenerate the autotools build system. The upstream

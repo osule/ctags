@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Shared helpers for the asdf-ctags plugin.
+# Shared helpers for the ctags plugin.
 
 set -euo pipefail
 
@@ -9,7 +9,7 @@ TOOL_NAME="ctags"
 TOOL_TEST="ctags --version"
 
 fail() {
-	echo -e "asdf-$TOOL_NAME: $*"
+	echo -e "$TOOL_NAME: $*"
 	exit 1
 }
 

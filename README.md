@@ -1,4 +1,4 @@
-# asdf-ctags
+# ctags
 
 [Universal Ctags](https://github.com/universal-ctags/ctags) plugin for the
 [asdf](https://asdf-vm.com) version manager.
@@ -36,7 +36,7 @@ Optional libraries (e.g. `libjansson` for `--output-format=json`, `libxml2`,
 ## Install
 
 ```shell
-asdf plugin add ctags https://github.com/<you>/asdf-ctags.git
+asdf plugin add ctags https://github.com/<you>/ctags.git
 ```
 
 ## Usage
